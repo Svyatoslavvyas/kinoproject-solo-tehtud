@@ -3,6 +3,7 @@ import express from 'express'
 import cors from 'cors'
 import MovieController from './controllers/MovieController.js';
 import UserController from './controllers/UserController.js';
+import PlatformController from './controllers/PlatformController.js';
 
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
@@ -16,11 +17,12 @@ app.use(express.json());
 app.use(cors())
 
 app.get('/', (req, res) => {
-  res.sendFile(__dirname+"/index.html");
+  res.type('text').send('This is backend API');
 });
 
 app.use('/movies', MovieController);
 app.use('/users', UserController);
+app.use('/', PlatformController);
 
 const PORT = process.env.BACKEND_PORT || 3000;
 

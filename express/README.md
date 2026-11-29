@@ -19,38 +19,27 @@ Maybe in Powershell you need to run:
 Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
 ```
 
-### 2. Create and seed the database (first time only)
+### 2. Create and seed the database
 
-We are using MySQL or MariaDB
+The local demo uses SQLite, configured in `prisma.config.ts`. Create or update
+the database and populate it with the cinema demo schedule:
 
-```bash
-cp .env.template .env
-```
-
-Update DATABASE_URL
-
-And then run migration to create tables
-
-```terminal
-npx prisma migrate dev
-```
-
-```terminal
+```powershell
+npx prisma db push
 npx prisma generate
+npm run prisma:seed
 ```
 
+The seed creates 24 movies, four cinemas with six halls each, and 14 days of
+showtimes. Each cinema runs multiple movies every day; times are staggered
+between cinemas and hall schedules leave time between features. Formats, prices
+and occupied seats are included in the demo data.
+Running the seed again recreates the demo data.
 
-### Database changes
-```terminal
-npx prisma migrate dev --name init
-```
+Demo accounts:
 
-### Seed (tuleb teha)
-Execute the seed file in [`prisma/seed.ts`](./prisma/seed.ts) to populate your database with some sample data, by running:
-
-```terminal
-npx prisma db seed
-```
+- Admin: `admin@kino.ee` / `Admin123!`
+- Customer: `user@kino.ee` / `User123!`
 
 ### 3. Start the REST API server
 
@@ -61,6 +50,36 @@ npm run dev
 ```
 
 The server is now running on `http://localhost:3000`. You can now run the API requests, e.g. [`http://localhost:3000/feed`](http://localhost:3000/feed).
+
+### 4. Start the frontend
+
+In a second terminal:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Open `http://localhost:5173`. Sign in with the demo customer account to book
+seats, or use the admin account to open `/admin`.
+
+### Demo checkout and administration
+
+Creating a ticket with `POST /tickets` creates a `PENDING` booking and holds its
+seats for 15 minutes. The checkout loads it with `GET /tickets/:id`; payment is
+confirmed only after `POST /tickets/:id/pay` succeeds. The accepted methods are
+`DEMO_CARD` and `DEMO_BANK`. This is a local demonstration only: it does not
+connect to a bank or payment provider and must not collect real card details.
+
+Administrators can manage movies and trailer URLs via `/movies`, cinemas and
+halls via `/cinemas` and `/cinemas/:id/rooms`, and create, update, and remove
+showtimes via `/showtimes/bulk`, `/admin/showtimes`, and
+`/admin/showtimes/:id`. All management endpoints require an admin token.
+
+Signed-in customers can review their paid, pending, and cancelled tickets at
+`/my-tickets`. Pending bookings can be cancelled online; paid tickets cannot be
+cancelled without a refund workflow, so customers are directed to contact the
+cinema.
 
 ## Using the REST API
 

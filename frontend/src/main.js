@@ -16,8 +16,6 @@ import App from './App.vue'
 // Styles
 import 'unfonts.css'
 
-export const API_URL = 'http://localhost:3003'
-
 const app = createApp(App)
 
 registerPlugins(app)

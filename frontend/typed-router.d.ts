@@ -19,9 +19,12 @@ declare module 'vue-router/auto-routes' {
    */
   export interface RouteNamedMap {
     '/AdminAddFilm': RouteRecordInfo<'/AdminAddFilm', '/AdminAddFilm', Record<never, never>, Record<never, never>>,
+    '/AdminDashboard': RouteRecordInfo<'/AdminDashboard', '/AdminDashboard', Record<never, never>, Record<never, never>>,
+    '/CinemasPage': RouteRecordInfo<'/CinemasPage', '/CinemasPage', Record<never, never>, Record<never, never>>,
     '/Main': RouteRecordInfo<'/Main', '/Main', Record<never, never>, Record<never, never>>,
     '/MoviePage': RouteRecordInfo<'/MoviePage', '/MoviePage', Record<never, never>, Record<never, never>>,
     '/MovieSelect': RouteRecordInfo<'/MovieSelect', '/MovieSelect', Record<never, never>, Record<never, never>>,
+    '/MyTicketsPage': RouteRecordInfo<'/MyTicketsPage', '/MyTicketsPage', Record<never, never>, Record<never, never>>,
     '/PaymentPage': RouteRecordInfo<'/PaymentPage', '/PaymentPage', Record<never, never>, Record<never, never>>,
   }
 
@@ -40,6 +43,14 @@ declare module 'vue-router/auto-routes' {
       routes: '/AdminAddFilm'
       views: never
     }
+    'src/pages/AdminDashboard.vue': {
+      routes: '/AdminDashboard'
+      views: never
+    }
+    'src/pages/CinemasPage.vue': {
+      routes: '/CinemasPage'
+      views: never
+    }
     'src/pages/Main.vue': {
       routes: '/Main'
       views: never
@@ -50,6 +61,10 @@ declare module 'vue-router/auto-routes' {
     }
     'src/pages/MovieSelect.vue': {
       routes: '/MovieSelect'
+      views: never
+    }
+    'src/pages/MyTicketsPage.vue': {
+      routes: '/MyTicketsPage'
       views: never
     }
     'src/pages/PaymentPage.vue': {

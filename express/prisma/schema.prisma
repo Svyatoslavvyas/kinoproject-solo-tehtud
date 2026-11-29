@@ -34,7 +34,11 @@ model User {
   email     String   @unique
   name      String?
   password  String
+  avatar    String?
   tickets   Ticket[]
+  favorites Favorite[]
+  reviews   Review[]
+  notifications Notification[]
   createdAt DateTime @default(now())
   role      UserRole @default(USER)
 }
@@ -45,9 +49,16 @@ model User {
 model Movie {
   id          Int          @id @default(autoincrement())
   title       String
+  originalTitle String?
   description String?
   durationMin Int
   basePrice   Decimal
+  rating      Decimal      @default(0)
+  ageRating   String       @default("12")
+  releaseDate DateTime?
+  director    String?
+  cast        String?
+  status      String       @default("IN_THEATERS")
   posterSmall String?
   banner      String?
   trailer     String?
@@ -56,6 +67,8 @@ model Movie {
   language    String?
   genres      MovieGenre[]
   showtimes   Showtime[]
+  favorites   Favorite[]
+  reviews     Review[]
 }
 
 model Genre {
@@ -78,16 +91,24 @@ model MovieGenre {
 // CINEMA / ROOMS / SEATS (Int IDs)
 // -----------------------------
 model Cinema {
-  id       Int     @id @default(autoincrement())
-  name     String
-  location String?
-  rooms    Room[]
+  id        Int     @id @default(autoincrement())
+  name      String
+  location  String?
+  address   String?
+  city      String?
+  phone     String?
+  email     String?
+  image     String?
+  formats   String  @default("2D")
+  rooms     Room[]
 }
 
 model Room {
   id       Int    @id @default(autoincrement())
   cinemaId Int
   name     String
+  capacity Int    @default(40)
+  formats  String @default("2D")
 
   cinema    Cinema     @relation(fields: [cinemaId], references: [id])
   seats     Seat[]
@@ -112,10 +133,15 @@ model Seat {
 // SHOWTIMES (BigInt)
 // -----------------------------
 model Showtime {
-  id             BigInt   @id @default(autoincrement())
+  id             Int      @id @default(autoincrement())
   movieId        Int
   roomId         Int
   startsAt       DateTime
+  endsAt         DateTime @default(now())
+  format         String   @default("2D")
+  language       String   @default("Estonian")
+  subtitles      String?
+  price          Decimal  @default(9)
   seatMultiplier Decimal
 
   movie Movie @relation(fields: [movieId], references: [id])
@@ -128,12 +154,14 @@ model Showtime {
 // TICKETS (BigInt internal ID + cuid public ID)
 // -----------------------------
 model Ticket {
-  id         BigInt       @id @default(autoincrement())
+  id         Int          @id @default(autoincrement())
   publicId   String       @unique @default(cuid()) // safe for public URLs
   userId     String
-  showtimeId BigInt
+  showtimeId Int
   status     TicketStatus @default(PENDING)
   paidAt     DateTime?
+  paymentMethod String?
+  paymentReference String? @unique
   totalPrice Decimal
   createdAt  DateTime     @default(now())
 
@@ -147,11 +175,48 @@ model Ticket {
 // TICKET-SEAT LINK (BigInt + Int)
 // -----------------------------
 model TicketSeat {
-  ticketId BigInt
+  ticketId Int
   seatId   Int
 
   ticket Ticket @relation(fields: [ticketId], references: [id])
   seat   Seat   @relation(fields: [seatId], references: [id])
 
   @@id([ticketId, seatId])
+}
+
+model Favorite {
+  userId  String
+  movieId Int
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@id([userId, movieId])
+}
+
+model Review {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  movieId   Int
+  rating    Int
+  text      String?
+  status    String   @default("APPROVED")
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, movieId])
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    String
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

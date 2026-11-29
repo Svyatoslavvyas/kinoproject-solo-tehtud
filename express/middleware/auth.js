@@ -19,3 +19,10 @@ export function authenticateToken(req, res, next) {
     next();
   });
 }
+
+export function requireAdmin(req, res, next) {
+  if (!req.user || req.user.role !== 'ADMIN') {
+    return res.status(403).json({ error: 'Administrator access required' });
+  }
+  next();
+}

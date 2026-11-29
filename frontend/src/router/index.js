@@ -22,9 +22,32 @@ const routes = [
     component: () => import('@/pages/PaymentPage.vue'),
   },
   {
+    path: '/my-tickets',
+    name: 'MyTickets',
+    component: () => import('@/pages/MyTicketsPage.vue'),
+    beforeEnter: () => localStorage.getItem('token') ? true : '/',
+  },
+  {
+    path: '/admin',
+    name: 'AdminDashboard',
+    component: () => import('@/pages/AdminDashboard.vue'),
+    beforeEnter: () => {
+      try {
+        const user = JSON.parse(localStorage.getItem('user') || 'null')
+        return user?.role === 'ADMIN' && localStorage.getItem('token') ? true : '/'
+      } catch {
+        return '/'
+      }
+    },
+  },
+  {
     path: '/admin/add-film',
-    name: 'AdminAddFilm',
-    component: () => import('@/pages/AdminAddFilm.vue'),
+    redirect: '/admin',
+  },
+  {
+    path: '/cinemas',
+    name: 'Cinemas',
+    component: () => import('@/pages/CinemasPage.vue'),
   },
 ]
 

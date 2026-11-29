@@ -29,7 +29,7 @@
 <script setup>
   import { ref } from 'vue'
   import { useRouter } from 'vue-router'
-  import { API_URL } from '@/main'
+  import { API_URL } from '@/config'
 
   const router = useRouter()
 
@@ -46,6 +46,7 @@
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('token')}`,
         },
         body: JSON.stringify(form.value),
       })

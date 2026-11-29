@@ -1,5 +1,6 @@
 import express from 'express';
 import prisma from '../prismaClient.js';
+import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 export default router;
@@ -15,7 +16,13 @@ const validFields = {
   trailer: 'string',
   genre: 'string',
   length: 'string',
-  language: 'string'
+  language: 'string',
+  originalTitle: 'string',
+  rating: 'number',
+  ageRating: 'string',
+  director: 'string',
+  cast: 'string',
+  status: 'string'
 };
 
 function buildCleanData(body) {
@@ -38,7 +45,19 @@ function buildCleanData(body) {
 // GET /movies – список всех фильмов
 router.get('/', async function (req, res) {
   try {
-    const movies = await prisma.movie.findMany();
+    const { genre, search, status } = req.query;
+    const movies = await prisma.movie.findMany({
+      where: {
+        ...(genre ? { genre: { contains: String(genre) } } : {}),
+        ...(status ? { status: String(status) } : {}),
+        ...(search ? { OR: [
+          { title: { contains: String(search) } },
+          { description: { contains: String(search) } }
+        ] } : {})
+      },
+      include: { genres: { include: { genre: true } }, reviews: true },
+      orderBy: { title: 'asc' }
+    });
     res.json(movies);
   } catch (e) {
     console.error(e);
@@ -55,7 +74,12 @@ router.get('/:id', async function (req, res) {
 
   try {
     const movie = await prisma.movie.findUnique({
-      where: { id }
+      where: { id },
+      include: {
+        genres: { include: { genre: true } },
+        reviews: { include: { user: { select: { name: true } } } },
+        showtimes: { include: { room: { include: { cinema: true } } }, orderBy: { startsAt: 'asc' } }
+      }
     });
 
     if (!movie) {
@@ -70,7 +94,7 @@ router.get('/:id', async function (req, res) {
 });
 
 // POST /movies – создание фильма
-router.post('/', async function (req, res) {
+router.post('/', authenticateToken, requireAdmin, async function (req, res) {
   let cleanData;
   try {
     cleanData = buildCleanData(req.body);
@@ -90,7 +114,7 @@ router.post('/', async function (req, res) {
 });
 
 // PUT /movies/:id – полное обновление фильма
-router.put('/:id', async function (req, res) {
+router.put('/:id', authenticateToken, requireAdmin, async function (req, res) {
   const id = Number.parseInt(req.params.id, 10);
   if (Number.isNaN(id)) {
     return res.status(400).json({ error: 'Invalid movie id' });
@@ -121,7 +145,7 @@ router.put('/:id', async function (req, res) {
 });
 
 // DELETE /movies/:id – удаление фильма
-router.delete('/:id', async function (req, res) {
+router.delete('/:id', authenticateToken, requireAdmin, async function (req, res) {
   const id = Number.parseInt(req.params.id, 10);
   if (Number.isNaN(id)) {
     return res.status(400).json({ error: 'Invalid movie id' });
@@ -137,6 +161,9 @@ router.delete('/:id', async function (req, res) {
     console.error(e);
     if (e.code === 'P2025') {
       return res.status(404).json({ error: 'Movie not found' });
+    }
+    if (e.code === 'P2003' || e.code === 'P2014') {
+      return res.status(409).json({ error: 'Cannot delete a movie linked to scheduled showtimes' });
     }
     res.status(500).json({ error: 'Failed to delete movie' });
   }

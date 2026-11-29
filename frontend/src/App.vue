@@ -10,6 +10,5 @@
 </template>
 
 <script setup>
-import { Suspense } from 'vue';
-import Navbar from '@/components/Navbar.vue';
+  import Navbar from '@/components/Navbar.vue'
 </script>
