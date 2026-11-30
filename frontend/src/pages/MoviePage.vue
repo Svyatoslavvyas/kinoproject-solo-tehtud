@@ -49,6 +49,7 @@
           <p><strong>Kestus</strong><span>{{ movie.durationMin }} min</span></p>
           <p><strong>Keel</strong><span>{{ movie.language || '—' }}</span></p>
           <p><strong>Vanusepiirang</strong><span>{{ movie.ageRating || '—' }}+</span></p>
+          <p><strong>Kasutajate hinne</strong><span>★ {{ movie.averageRating || '—' }} <small v-if="movie.reviewCount">({{ movie.reviewCount }} arvustust)</small></span></p>
           <p class="description">{{ movie.description || 'Filmi kirjeldus lisamisel.' }}</p>
           <router-link class="primary-button" :to="`/movie-select/${movie.id}`">Vali seanss ja osta pilet</router-link>
         </aside>
@@ -72,6 +73,41 @@
         </div>
         <p v-else class="no-showtimes">Hetkel pole sellele filmile tulevasi seansse lisatud.</p>
       </section>
+
+      <section class="reviews-section">
+        <div class="section-title">
+          <p class="eyebrow">ARVUSTUSED</p>
+          <h2>Kasutajate hinnangud</h2>
+        </div>
+
+        <form v-if="isLoggedIn" class="review-form panel" @submit.prevent="saveReview">
+          <div>
+            <label for="review-rating">Hinne</label>
+            <select id="review-rating" v-model.number="reviewForm.rating" required>
+              <option v-for="value in 10" :key="value" :value="value">{{ value }}/10</option>
+            </select>
+          </div>
+          <label for="review-text">
+            Arvustus
+            <textarea id="review-text" v-model.trim="reviewForm.text" maxlength="2000" placeholder="Kirjuta oma arvamus..." rows="4" />
+          </label>
+          <button class="primary-button" :disabled="savingReview">{{ savingReview ? 'Salvestan...' : 'Salvesta arvustus' }}</button>
+          <p v-if="reviewMessage" class="review-message" :class="{ error: reviewMessageError }">{{ reviewMessage }}</p>
+        </form>
+        <p v-else class="login-note">Arvustuse või hinnangu lisamiseks logi sisse.</p>
+
+        <div v-if="reviews.length" class="review-list">
+          <article v-for="review in reviews" :key="review.id" class="review-card panel">
+            <div class="review-heading">
+              <strong>{{ review.user?.name || 'Kasutaja' }}</strong>
+              <span>★ {{ review.rating }}/10</span>
+            </div>
+            <p v-if="review.text">{{ review.text }}</p>
+            <small>{{ dateTime(review.createdAt) }}</small>
+          </article>
+        </div>
+        <p v-else class="no-showtimes">Selle filmi kohta pole veel arvustusi.</p>
+      </section>
     </template>
   </main>
 </template>
@@ -86,6 +122,12 @@
   const movie = ref(null)
   const loading = ref(true)
   const error = ref('')
+  const reviews = ref([])
+  const savingReview = ref(false)
+  const reviewMessage = ref('')
+  const reviewMessageError = ref(false)
+  const reviewForm = ref({ rating: 10, text: '' })
+  const isLoggedIn = computed(() => Boolean(localStorage.getItem('token')))
   const bannerStyle = computed(() => {
     const image = movie.value?.banner || movie.value?.posterSmall
     return {
@@ -128,14 +170,47 @@
     loading.value = true
     error.value = ''
     try {
-      const response = await fetch(`${API_URL}/movies/${encodeURIComponent(route.params.id)}`)
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.error || 'Filmi andmeid ei saanud laadida.')
+      const [movieResponse, reviewsResponse] = await Promise.all([
+        fetch(`${API_URL}/movies/${encodeURIComponent(route.params.id)}`),
+        fetch(`${API_URL}/movies/${encodeURIComponent(route.params.id)}/reviews`)
+      ])
+      const [data, reviewData] = await Promise.all([movieResponse.json(), reviewsResponse.json()])
+      if (!movieResponse.ok) throw new Error(data.error || 'Filmi andmeid ei saanud laadida.')
+      if (!reviewsResponse.ok) throw new Error(reviewData.error || 'Arvustusi ei saanud laadida.')
       movie.value = data
+      reviews.value = reviewData
+      const currentUser = JSON.parse(localStorage.getItem('user') || 'null')
+      const ownReview = reviewData.find(review => review.userId === currentUser?.id)
+      if (ownReview) reviewForm.value = { rating: ownReview.rating, text: ownReview.text || '' }
     } catch (requestError) {
       error.value = requestError instanceof Error ? requestError.message : 'Filmi andmeid ei saanud laadida.'
     } finally {
       loading.value = false
+    }
+  }
+
+  async function saveReview () {
+    savingReview.value = true
+    reviewMessage.value = ''
+    reviewMessageError.value = false
+    try {
+      const response = await fetch(`${API_URL}/movies/${encodeURIComponent(route.params.id)}/reviews`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(reviewForm.value)
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error || 'Arvustust ei saanud salvestada.')
+      reviewMessage.value = 'Arvustus ja hinne salvestati.'
+      await loadMovie()
+    } catch (requestError) {
+      reviewMessage.value = requestError instanceof Error ? requestError.message : 'Arvustust ei saanud salvestada.'
+      reviewMessageError.value = true
+    } finally {
+      savingReview.value = false
     }
   }
 
@@ -173,6 +248,12 @@
 .showtime-meta span{color:#c3c3cc;font-size:13px}.showtime-meta a{color:#ff7480;text-decoration:none;font-size:13px}
 .no-showtimes,.page-state{max-width:900px;margin:30px auto;padding:30px;background:#17171b;border-radius:14px;color:#bbb}
 .page-state h1,.page-state p{margin-top:0}.error-state a{color:#ff7480}
+.reviews-section{max-width:1180px;margin:35px auto;padding:0 24px}.review-form{display:grid;grid-template-columns:120px 1fr auto;align-items:end;gap:14px;margin-bottom:14px}
+.review-form label{display:grid;gap:8px;color:#c3c3cc}.review-form select,.review-form textarea{width:100%}
+.review-form textarea{resize:vertical}.review-list{display:grid;gap:10px}.review-card p{line-height:1.55;color:#d1d1d8}.review-card small{color:#92929c}
+.review-heading{display:flex;justify-content:space-between;gap:12px}.review-heading span{color:#ffb74d;font-weight:900}
+.review-message{grid-column:1/-1;color:#86ddb9;margin:0}.review-message.error{color:#ffabb1}.login-note{background:#17171b;border:1px solid #2e2e35;border-radius:12px;padding:16px;color:#bbb}
 @media(max-width:800px){.content{grid-template-columns:1fr;padding:0 14px}.banner-content{padding:25px 16px}.showtimes-section{padding:0 14px}.panel{padding:17px}}
-@media(max-width:520px){.showtime-card{display:grid}.showtime-meta{justify-items:start;text-align:left}.banner{min-height:300px}}
+@media(max-width:800px){.review-form{grid-template-columns:1fr}.review-form .primary-button{width:100%}}
+@media(max-width:520px){.showtime-card{display:grid}.showtime-meta{justify-items:start;text-align:left}.banner{min-height:300px}.reviews-section{padding:0 14px}}
 </style>

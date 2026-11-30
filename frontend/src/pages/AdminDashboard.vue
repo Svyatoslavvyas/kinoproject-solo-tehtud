@@ -128,6 +128,24 @@
         </div>
       </section>
 
+      <section v-else-if="tab === 'reviews'" class="panel">
+        <div class="section-heading">
+          <div><p class="eyebrow">KASUTAJA SISU</p><h2>{{ reviews.length }} arvustust</h2></div>
+        </div>
+        <div v-if="reviews.length" class="item-list reviews-admin-list">
+          <article v-for="review in reviews" :key="review.id" class="review-admin-item">
+            <div class="item-main">
+              <strong>{{ review.movie?.title || 'Film' }}</strong>
+              <small>{{ review.user?.name || review.user?.email || 'Kasutaja' }} · {{ review.user?.email }} · ★ {{ review.rating }}/10</small>
+              <p v-if="review.text">{{ review.text }}</p>
+              <small>{{ dateTime(review.createdAt) }}</small>
+            </div>
+            <button aria-label="Kustuta arvustus" class="danger-button" @click="deleteReview(review)">×</button>
+          </article>
+        </div>
+        <p v-else class="muted">Arvustusi pole veel lisatud.</p>
+      </section>
+
       <section v-else class="panel">
         <div class="section-heading">
           <div><p class="eyebrow">SEANSSIDE KALENDER</p><h2>Lisa mitu seanssi korraga</h2></div>
@@ -233,6 +251,7 @@
   const tabs = [
     { id: 'movies', label: 'Filmid ja treilerid' },
     { id: 'cinemas', label: 'Kinod ja saalid' },
+    { id: 'reviews', label: 'Arvustused' },
     { id: 'schedule', label: 'Seansid' },
   ]
   const today = localDate(new Date())
@@ -246,6 +265,7 @@
   const movies = ref([])
   const cinemas = ref([])
   const showtimes = ref([])
+  const reviews = ref([])
   const bulkResult = ref(null)
   const editingMovieId = ref(null)
   const editingCinemaId = ref(null)
@@ -312,16 +332,18 @@
   async function loadData () {
     loading.value = true
     try {
-      const [stats, movieList, cinemaList, showtimeList] = await Promise.all([
+      const [stats, movieList, cinemaList, showtimeList, reviewList] = await Promise.all([
         api('/dashboard'),
         api('/movies'),
         api('/cinemas'),
         api('/admin/showtimes'),
+        api('/admin/reviews'),
       ])
       dashboard.value = stats
       movies.value = movieList
       cinemas.value = cinemaList
       showtimes.value = showtimeList
+      reviews.value = reviewList
       if (!roomForm.cinemaId && cinemaList.length > 0) roomForm.cinemaId = cinemaList[0].id
     } catch (error) {
       notify(error)
@@ -552,6 +574,17 @@
       notify(error)
     }
   }
+
+  async function deleteReview (review) {
+    if (!window.confirm(`Kustutan arvustuse kasutajalt „${review.user?.name || review.user?.email || 'Kasutaja'}“?`)) return
+    try {
+      await api(`/admin/reviews/${review.id}`, { method: 'DELETE' })
+      notify('Arvustus kustutati.', 'success')
+      await loadData()
+    } catch (error) {
+      notify(error)
+    }
+  }
 </script>
 
 <style scoped>
@@ -594,6 +627,8 @@ hr{border:0;border-top:1px solid #36363d;margin:24px 0}
 .showtime-item{align-items:flex-start}.edit-showtime{width:100%;display:grid;gap:13px}.edit-showtime .form-grid{margin-top:8px}
 .actions{display:flex;gap:9px}.actions>*{flex:1}
 .empty{text-align:center;padding:35px;color:#aaa}
+.reviews-admin-list{max-height:560px}.review-admin-item{display:flex;align-items:flex-start;gap:12px;background:#202025;border:1px solid #323239;border-radius:11px;padding:14px}
+.review-admin-item p{margin:8px 0;color:#d1d1d8;line-height:1.5;white-space:pre-wrap}
 @media(max-width:940px){.admin-grid{grid-template-columns:1fr}.stats-grid{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:600px){.admin-page{padding:24px 13px 55px}.panel{padding:16px}.stats-grid{grid-template-columns:repeat(2,1fr)}.form-grid,.schedule-fields{grid-template-columns:1fr}.span-two{grid-column:auto}.showtime-item{flex-wrap:wrap}.showtime-item .item-main{flex-basis:100%}}
 </style>

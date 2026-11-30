@@ -583,6 +583,29 @@ router.post('/notifications/read', authenticateToken, async (req, res) => {
   res.json({ success: true });
 });
 
+router.get('/admin/reviews', authenticateToken, requireAdmin, async (req, res) => {
+  const reviews = await prisma.review.findMany({
+    include: {
+      user: { select: { id: true, name: true, email: true, avatar: true } },
+      movie: { select: { id: true, title: true } }
+    },
+    orderBy: { createdAt: 'desc' }
+  });
+  res.json(serialize(reviews));
+});
+
+router.delete('/admin/reviews/:id', authenticateToken, requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid review id' });
+  try {
+    await prisma.review.delete({ where: { id } });
+    res.status(204).send();
+  } catch (error) {
+    if (error.code === 'P2025') return res.status(404).json({ error: 'Review not found' });
+    res.status(500).json({ error: 'Failed to delete review' });
+  }
+});
+
 router.post('/assistant', async (req, res) => {
   const query = String(req.body.query || '').trim();
   if (!query) return res.status(400).json({ error: 'Question is required' });

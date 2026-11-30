@@ -42,6 +42,15 @@ function buildCleanData(body) {
   return cleanData;
 }
 
+function addAverageRating(movie) {
+  if (!movie.reviews || movie.reviews.length === 0) {
+    return { ...movie, averageRating: Number(movie.rating) || 0, reviewCount: 0 };
+  }
+  const sum = movie.reviews.reduce((total, review) => total + Number(review.rating), 0);
+  const averageRating = Number((sum / movie.reviews.length).toFixed(1));
+  return { ...movie, rating: averageRating, averageRating, reviewCount: movie.reviews.length };
+}
+
 // GET /movies – список всех фильмов
 router.get('/', async function (req, res) {
   try {
@@ -58,7 +67,7 @@ router.get('/', async function (req, res) {
       include: { genres: { include: { genre: true } }, reviews: true },
       orderBy: { title: 'asc' }
     });
-    res.json(movies);
+    res.json(movies.map(addAverageRating));
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'Failed to fetch movies' });
@@ -86,7 +95,7 @@ router.get('/:id', async function (req, res) {
       return res.status(404).json({ error: 'Movie not found' });
     }
 
-    res.json(movie);
+    res.json(addAverageRating(movie));
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: 'Failed to fetch movie' });
